@@ -1086,7 +1086,7 @@ gc.drawImage(img,bx,by,bw,bh,bx,by,bw,bh);gc.restore()}
 function startMesh(){if(cv)return;const w=img.clientWidth,h=img.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);cv=document.createElement('canvas');cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
 cv.style.cssText='position:absolute;left:0;top:0;width:'+w+'px;height:'+h+'px;pointer-events:none';starEl.appendChild(cv);gc=cv.getContext('2d');img.style.visibility='hidden';lastP=performance.now();rafP=requestAnimationFrame(drawMesh)}
 function stopMesh(){if(!cv)return;cancelAnimationFrame(rafP);cv.remove();cv=null;img.style.visibility=''}
-function drawMesh(t){if(!cv)return;const dt=Math.min(.033,(t-lastP)/1000);lastP=t;const cw=cv.width,ch=cv.height,iw=img.naturalWidth,ih=img.naturalHeight,NN=isPuppyKid()?20:N,M=Math.max(8,Math.round(NN*ih/iw)),kr=isPuppyKid()?.04:.045,k2=2*(cw*kr)*(cw*kr);
+function drawMesh(t){if(!cv)return;const dt=Math.min(.033,(t-lastP)/1000);lastP=t;const cw=cv.width,ch=cv.height,iw=img.naturalWidth,ih=img.naturalHeight,NN=isPuppyKid()?20:N,M=Math.max(8,Math.round(NN*ih/iw)),kr=isPuppyKid()?.04:.075,k2=2*(cw*kr)*(cw*kr);
 PS.forEach((p,id)=>{if(p.rel){p.vk+=(-p.k*190-p.vk*9)*dt;p.k+=p.vk*dt;if(Math.abs(p.k)<.01&&Math.abs(p.vk)<.1)PS.delete(id)}});
 const V=[];for(let j=0;j<=M;j++)for(let i=0;i<=NN;i++){const bx=i/NN*cw,by=j/M*ch;let ox=0,oy=0;
 const u=i/NN,v=j/M;
@@ -1099,8 +1099,8 @@ if(isPuppyKid()){
  features=feaFade>=1;
  cheekOK=((u-.345)/.06)**2+((v-.28)/.055)**2<=1||((u-.655)/.06)**2+((v-.28)/.055)**2<=1;
 }else{
- features=(v>.60&&v<.85&&u>.30&&u<.70);feaFade=features?1:0;
- cheekOK=v>=.7&&((u-.24)/.14)**2+((v-.75)/.16)**2<=1||((u-.76)/.14)**2+((v-.75)/.16)**2<=1;
+ features=(v<.52)||(u>.36&&u<.64);feaFade=features?1:0;
+ cheekOK=true;
 }
 const guard=features||!cheekOK;  // 只有脸颊椭圆内可变形
 if(!guard){PS.forEach(p=>{const dx=bx-p.px,dy=by-p.py,g=Math.exp(-(dx*dx+dy*dy)/k2)*p.k;ox+=p.mx*g;oy+=p.my*g});const f=(1-feaFade)*(isPuppyKid()?1:1);ox*=f;oy*=f}
