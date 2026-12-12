@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>信件后台 · 粉丝互动小游戏</title>
+<style>
+:root{--pk:#ffd7e6;--pk2:#ffb8d3;--ink:#4a2338;--line:#f0d3e0;--bg:#fff7fb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0 auto;max-width:820px;background:var(--bg);color:var(--ink);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  padding:16px 14px calc(28px + env(safe-area-inset-bottom))}
+h1{font-size:17px;margin:0 0 12px;letter-spacing:.5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 4px 18px rgba(200,140,170,.10)}
+input{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:12px;font-size:15px;color:var(--ink);background:#fff;outline:none;margin-bottom:10px}
+input:focus{border-color:var(--pk2)}
+button{border:0;border-radius:12px;padding:10px 16px;font-size:14px;background:var(--pk);color:var(--ink);cursor:pointer;font-family:inherit}
+button:active{transform:scale(.98)}
+button.main{background:var(--pk2);font-weight:600}
+button.ghost{background:#fff;border:1px solid var(--line)}
+button.del{background:#fff;border:1px solid var(--line);color:#b0627e;padding:6px 10px;font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.stats{display:flex;gap:10px;margin:12px 0}
+.stat{flex:1;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:center}
+.stat b{display:block;font-size:20px;line-height:1.2}
+.stat span{font-size:12px;opacity:.65}
+.item{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.meta{display:flex;gap:8px;align-items:center;font-size:12px;opacity:.7;margin-bottom:6px}
+.tag{background:var(--pk);border-radius:8px;padding:1px 7px;font-size:12px;opacity:1}
+.text{white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.75}
+.empty{text-align:center;padding:36px 0;opacity:.6;font-size:14px}
+.hint{font-size:12px;opacity:.6;line-height:1.7;margin-top:10px}
+.err{color:#c0405f;font-size:13px;margin-bottom:8px;min-height:18px}
+.hide{display:none !important}
+</style>
+</head>
+<body>
+
+<div id="login" class="card">
+  <h1>💌 信件后台</h1>
+  <input id="key" type="password" placeholder="管理密码" autocomplete="current-password">
+  <div class="err" id="lerr"></div>
+  <button class="main" id="doLogin" style="width:100%">进入</button>
+  <div class="hint">这里能看到玩家寄来的全部信件。此页面不会被其他玩家看到，也不会上搜索引擎。</div>
+</div>
+
+<div id="main" class="hide">
+  <div class="row" style="margin-bottom:12px">
+    <h1 style="margin:0">💌 玩家来信</h1>
+    <div class="spacer"></div>
+    <button class="ghost" id="refresh">刷新</button>
+    <button class="ghost" id="csv">导出 CSV</button>
+    <button class="ghost" id="out">退出</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="total">0</b><span>总来信</span></div>
+    <div class="stat"><b id="today">0</b><span>今日</span></div>
+  </div>
+
+  <div id="list"></div>
+  <div class="hint">信件只保存在这台服务器上；「导出 CSV」可直接用 Excel 打开。删除后不可恢复。</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let timer = null;
+/* 平台网关要求每个请求都带分享码 */
+const SC = new URLSearchParams(location.search).get('sharecode') || 'MHTJ564NWZ'; /* URL 没码时兜底 */
+const withSC = u => SC ? u + (u.includes('?') ? '&' : '?') + 'sharecode=' + encodeURIComponent(SC) : u;
+
+async function api(path, opt) {
+  const r = await fetch(withSC(path), Object.assign({ headers: { 'Content-Type': 'application/json' } }, opt || {}));
+  if (r.status === 401) { showLogin(); throw new Error('need login'); }
+  const ct = r.headers.get('content-type') || '';
+  return ct.includes('json') ? r.json() : r.text();
+}
+
+function showLogin() {
+  $('#login').classList.remove('hide');
+  $('#main').classList.add('hide');
+  if (timer) { clearInterval(timer); timer = null; }
+}
+function showMain() {
+  $('#login').classList.add('hide');
+  $('#main').classList.remove('hide');
+  load();
+  if (timer) clearInterval(timer);
+  timer = setInterval(load, 20000);
+}
+
+function fmt(t) {
+  const d = new Date(t), p = n => String(n).padStart(2, '0');
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const hm = p(d.getHours()) + ':' + p(d.getMinutes());
+  if (t >= today.getTime()) return '今天 ' + hm;
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+}
+
+async function load() {
+  let d;
+  try { d = await api('/api/messages'); } catch (e) { return; }
+  if (!d || !d.ok) return;
+  $('#total').textContent = d.total;
+  $('#today').textContent = d.today;
+  const list = $('#list');
+  if (!d.list.length) { list.innerHTML = '<div class="empty">还没有人写信来～</div>'; return; }
+  list.innerHTML = '';
+  d.list.forEach(m => {
+    const it = document.createElement('div');
+    it.className = 'item';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const who = document.createElement('span');
+    who.className = 'tag';
+    who.textContent = m.name || '匿名粉丝';
+    const tm = document.createElement('span');
+    tm.textContent = fmt(m.t);
+    const sp = document.createElement('span');
+    sp.className = 'spacer';
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = '删除';
+    del.onclick = async () => {
+      if (!confirm('删除这封信？不可恢复。')) return;
+      await api('/api/messages/delete', { method: 'POST', body: JSON.stringify({ id: m.id }) });
+      load();
+    };
+    meta.append(who, tm, sp, del);
+    const txt = document.createElement('div');
+    txt.className = 'text';
+    txt.textContent = m.text;
+    it.append(meta, txt);
+    list.appendChild(it);
+  });
+}
+
+$('#doLogin').onclick = async () => {
+  const key = $('#key').value.trim();
+  if (!key) return;
+  $('#lerr').textContent = '';
+  try {
+    const r = await api('/api/login', { method: 'POST', body: JSON.stringify({ key }) });
+    if (r && r.ok) { $('#key').value = ''; showMain(); }
+    else $('#lerr').textContent = '密码不对，再试一次';
+  } catch (e) { $('#lerr').textContent = '密码不对，再试一次'; }
+};
+$('#key').addEventListener('keydown', e => { if (e.key === 'Enter') $('#doLogin').click(); });
+$('#refresh').onclick = load;
+$('#csv').onclick = () => window.open(withSC('/api/export.csv'), '_blank');
+$('#out').onclick = async () => { try { await api('/api/logout', { method: 'POST' }); } catch (e) {} showLogin(); };
+
+/* 已登录则直接进 */
+(async () => {
+  try { const d = await api('/api/messages'); if (d && d.ok) showMain(); } catch (e) {}
+})();
+</script>
+</body>
+</html>
