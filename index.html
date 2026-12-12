@@ -903,10 +903,7 @@ toast('已寄出~');
 pn.classList.remove('on')}else{cp.hidden=false;
 toast(r.why==='noapi'?'官方信箱还没开通，信已存在你手机里':'寄出失败，信已存在你手机里，可复制发给官方')}
 }}
-/* GitHub Pages 展示页没有后端：写信跳到带后台的官方入口，避免信只存本机、官方收不到 */
-const IS_GH=/github\.io$/i.test(location.hostname);
-const OFFICIAL='https://a38c8039254ad8f7a.app.workbuddy.host/?sharecode=MHTJ564NWZ';
-$('#wl').onclick=()=>{if(IS_GH){location.href=OFFICIAL+'&open=mail';return}letterPanel()};
+$('#wl').onclick=letterPanel;
 setInterval(()=>{if(live||mgrOn||document.hidden||pn.classList.contains('on'))return;stage.querySelectorAll('.fly.env').forEach(x=>x.remove());const e=document.createElement('span');e.className='fly env';e.textContent='💌';e.style.cssText='pointer-events:auto;cursor:pointer;left:'+(20+Math.random()*(stage.clientWidth-100))+'px';stage.appendChild(e);const a=e.animate([{transform:'translateY(-40px) rotate(-12deg)'},{transform:'translateY('+stage.clientHeight*.55+'px) rotate(12deg)'}],{duration:7000,easing:'linear'});a.onfinish=()=>e.remove();setTimeout(()=>e.remove(),8000);e.addEventListener('pointerdown',ev=>{ev.stopPropagation();a.cancel();e.remove();aff+=3;upd();openLetter(pickLetter())})},20000);
 const KG=RG.map((g,i)=>Object.assign({},g,{t:[['嘿嘿~摸摸头！','再摸再摸！','头发软软的~'],['不要捏脸啦！','脸脸圆圆的~','呀！痒痒'],['这件是妈妈买的~'],['牵牵手！','手手拍拍~'],['要摔跤啦！'],['咯咯咯脚脚痒！','别挠我脚丫！']][i]}));
 // ===== 青年期专属互动话术：按这套立绘（白色圆领短袖T恤 + 胸前圆形徽章 + 手撑脸靠木桌）写，六个部位各不相同 =====
@@ -1615,8 +1612,6 @@ function help(){pc.innerHTML='<h3>❓ 玩法说明</h3><div style="line-height:1
 const bar=document.getElementById('vol')&&document.getElementById('vol').parentNode;
 if(bar){const b=document.createElement('button');b.className='mini';b.id='helpBtn';b.textContent='⚙️';b.title='帮助与设置';b.setAttribute('aria-label','帮助与设置');b.onclick=()=>settings();bar.appendChild(b)}
 setTimeout(help,800);
-/* 从 GitHub 展示页跳转过来时，直接打开写信面板 */
-if(/[?&]open=mail\b/.test(location.search))setTimeout(()=>{try{letterPanel()}catch(e){}},1000);
 // 键盘快捷键
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;const k=e.key.toLowerCase();
 if(k==='escape')pn.classList.remove('on');
